@@ -1,0 +1,45 @@
+name: Guatecompras report
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 07:30 America/Guatemala. GitHub schedules use UTC.
+    - cron: "30 13 * * *"
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: America/Guatemala
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      SMTP_FROM: ${{ secrets.SMTP_FROM }}
+      SMTP_SSL: ${{ secrets.SMTP_SSL }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Generate and email report
+        run: |
+          python pipeline/guatecompras_report.py \
+            --send-email \
+            --to ewconsultingltda@gmail.com
+
+      - name: Upload report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: guatecompras-report
+          path: |
+            outputs/*.csv
+            outputs/*.md
+            outputs/*.json
