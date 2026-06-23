@@ -7,6 +7,7 @@ import json
 import mimetypes
 import os
 import re
+import shutil
 import smtplib
 import sys
 import zipfile
@@ -14,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from email.message import EmailMessage
 from pathlib import Path
-from urllib.request import urlretrieve
+from urllib.request import Request, urlopen
 
 
 TECH_TERMS = [
@@ -197,6 +198,27 @@ def month_zip_url(year: int, month: int) -> str:
     return f"https://ocds.guatecompras.gt/file/csv/{year}/{month}"
 
 
+def download_file(url: str, destination: Path) -> None:
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        ),
+        "Accept": "application/zip,text/csv,application/octet-stream,*/*",
+        "Accept-Language": "es-GT,es;q=0.9,en;q=0.8",
+        "Referer": "https://ocds.guatecompras.gt/",
+    }
+    request = Request(url, headers=headers)
+    temp_path = destination.with_suffix(destination.suffix + ".tmp")
+    try:
+        with urlopen(request, timeout=120) as response, temp_path.open("wb") as output:
+            shutil.copyfileobj(response, output)
+        temp_path.replace(destination)
+    finally:
+        if temp_path.exists():
+            temp_path.unlink()
+
+
 def load_env_file(path: Path):
     if not path.exists():
         raise SystemExit(f"Env file not found: {path}")
@@ -219,7 +241,7 @@ def ensure_month_zip(year: int, month: int, work_dir: Path, force: bool) -> Path
 
     url = month_zip_url(year, month)
     print(f"Downloading {url}", file=sys.stderr)
-    urlretrieve(url, zip_path)
+    download_file(url, zip_path)
     return zip_path
 
 
