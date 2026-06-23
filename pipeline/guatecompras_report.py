@@ -10,6 +10,7 @@ import re
 import shutil
 import smtplib
 import sys
+import unicodedata
 import zipfile
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -161,6 +162,42 @@ STRONG_SIGNALS = [
     "cloud",
 ]
 
+ITEM_EXCLUDE_TERMS = [
+    "proyector",
+    "proyectores",
+    "impresora",
+    "impresoras",
+    "purificador de agua",
+    "purificadores de agua",
+    "telefono",
+    "telefonos",
+    "computadora de escritorio",
+    "computadoras de escritorio",
+    "toner",
+    "toneres",
+    "escaner",
+    "escaneres",
+    "scanner",
+    "scanners",
+    "disco duro",
+    "discos duros",
+    "oximetro",
+    "ocimeto",
+    "alternador",
+    "alternadores",
+    "aparato auxiliar auditivo",
+    "aparatos auxiliares auditivos",
+    "auxiliar auditivo",
+    "auxiliares auditivos",
+    "tomografia",
+    "tomografo",
+    "tomografos",
+    "tableta",
+    "tabletas",
+    "tablet",
+    "tablets",
+]
+
 
 @dataclass
 class Tender:
@@ -184,6 +221,18 @@ def clean(value: str | None) -> str:
     if text.startswith("¿") and text.endswith("¿"):
         text = text[1:-1].strip()
     return text
+
+
+def normalize_text(value: str) -> str:
+    text = unicodedata.normalize("NFKD", value.lower())
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def has_excluded_main_item(tender: Tender) -> bool:
+    main_items = " ".join(description for description, _ in tender.items[:3])
+    normalized = normalize_text(main_items)
+    return any(term in normalized for term in ITEM_EXCLUDE_TERMS)
 
 
 def read_csv_from_zip(zip_path: Path, member: str):
@@ -287,6 +336,9 @@ def load_tenders(zip_path: Path) -> dict[str, Tender]:
 def classify(tenders: dict[str, Tender]) -> list[Tender]:
     candidates: list[Tender] = []
     for tender in tenders.values():
+        if has_excluded_main_item(tender):
+            continue
+
         fields = [
             ("título", tender.title),
             ("entidad", tender.buyer),
