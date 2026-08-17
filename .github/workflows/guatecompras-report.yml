@@ -2,10 +2,6 @@ name: Guatecompras report
 
 on:
   workflow_dispatch:
-  schedule:
-    # 20:00 America/Guatemala. GitHub schedules use UTC.
-    - cron: "0 2 * * *"
-
 jobs:
   report:
     runs-on: ubuntu-latest
